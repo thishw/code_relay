@@ -1,0 +1,48 @@
+# CI: install, syntax check, and a smoke test against a real server process.
+# The production server deploys a main commit only after the `smoke` job passes.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci --omit=dev --ignore-scripts
+      - run: node --check server.js && node --check public/app.js
+      - name: Smoke test
+        env:
+          PORT: 3999
+          BASE_URL: https://example.test
+        run: |
+          export DATA_DIR="$RUNNER_TEMP/data"
+          node server.js > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 20); do curl -fsS "localhost:$PORT/api/health" >/dev/null 2>&1 && break; sleep 1; done
+          set -x
+          curl -fsS "localhost:$PORT/api/health" | grep -q '"ok":true'
+          curl -fsS "localhost:$PORT/" | grep -q '<title>'
+          curl -fsS "localhost:$PORT/" | grep -q 'rel="canonical" href="https://example.test/"'
+          curl -fsS "localhost:$PORT/robots.txt" | grep -q 'Sitemap: https://example.test/sitemap.xml'
+          curl -fsS "localhost:$PORT/sitemap.xml" | grep -q '<urlset'
+          curl -fsS "localhost:$PORT/llms.txt" | grep -q '^# '
+          curl -fsS "localhost:$PORT/app.js" >/dev/null
+          curl -fsS "localhost:$PORT/style.css" >/dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"code":"ABC123","usesLeft":5}' "localhost:$PORT/api/codes")" = 201
+          curl -fsS -X POST -H 'Content-Type: application/json' -d '{}' "localhost:$PORT/api/draw" | grep -q '"code":"ABC123"'
+          curl -fsS "localhost:$PORT/api/stats" | grep -q '"openCodes":1'
+          test -s "$DATA_DIR/db.json"
+      - name: Server log
+        if: always()
+        run: cat "$RUNNER_TEMP/server.log" || true
