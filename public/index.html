@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muse Code Relay — Muse invite code pool</title>
+<meta name="description" content="Community pool for Muse invite codes. Draw a random code, redeem it within 48 hours, and leave yours for the next person.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="logo">Muse Code Relay<small data-i18n="tagline">Community pool · not an official Muse product</small></div>
+    <div class="langs" id="langs" role="group" aria-label="Language"></div>
+  </header>
+
+  <section class="carousel" id="carousel" aria-roledescription="carousel">
+    <div class="slides" id="slides"></div>
+    <div class="car-nav">
+      <button class="car-arrow" id="carPrev" aria-label="Previous">‹</button>
+      <div class="dots" id="dots"></div>
+      <button class="car-arrow" id="carNext" aria-label="Next">›</button>
+    </div>
+  </section>
+
+  <section class="card" id="drawCard">
+    <h1 data-i18n="heroTitle">Get a Muse invite code, at random</h1>
+    <p data-i18n="heroSub">Both you and the code owner get 1 billion Muse tokens when you redeem a code in Settings → Redeem invite code within 48 hours of joining.</p>
+    <div class="stats" id="stats">
+      <div class="stat"><b id="stOpen">–</b><span data-i18n="statOpen">Open codes</span></div>
+      <div class="stat"><b id="stUses">–</b><span data-i18n="statUses">Uses left</span></div>
+      <div class="stat"><b id="stShared">–</b><span data-i18n="statShared">Codes shared</span></div>
+      <div class="stat"><b id="stJoins">–</b><span data-i18n="statJoins">Confirmed joins</span></div>
+    </div>
+    <div id="drawArea" style="margin-top:14px">
+      <button class="btn" id="drawBtn" data-i18n="drawBtn">Draw a random code</button>
+    </div>
+    <div id="drawnBox" hidden>
+      <div class="code-big"><span id="drawnCode"></span><span id="drawnWarn"></span></div>
+      <p class="muted" style="text-align:center"><span id="drawnUses"></span></p>
+      <div class="btnrow">
+        <button class="btn" id="copyBtn" data-i18n="copyBtn">Copy code</button>
+        <button class="btn secondary" id="joinBtn" data-i18n="joinBtn">Open muse.ai/join</button>
+      </div>
+      <div class="btnrow">
+        <button class="btn secondary" id="confirmBtn" data-i18n="confirmBtn">I redeemed this code</button>
+        <button class="btn secondary" id="newCodeBtn" data-i18n="newCodeBtn">Get a new code</button>
+      </div>
+      <div class="btnrow">
+        <button class="btn danger" id="reportBtn" data-i18n="reportBtn">This code is exhausted</button>
+      </div>
+      <p class="muted" id="reportNote" hidden></p>
+    </div>
+    <p class="muted" style="margin-top:12px" data-i18n="drawNote">After a code is taken, this pool cannot tell whether it was actually used. If a code does not work, take another.</p>
+  </section>
+
+  <section class="card" id="addCard">
+    <h2 data-i18n="addTitle">Leave your code</h2>
+    <p data-i18n="addSub">A new code has 30 uses left. If some are already used, enter what Muse still shows.</p>
+    <form id="addForm">
+      <div class="field-row">
+        <div class="field"><label for="newCode" data-i18n="codeLabel">Invite code (6 characters)</label><input id="newCode" maxlength="6" placeholder="ABC123" autocomplete="off" required></div>
+        <div class="field"><label for="newUses" data-i18n="usesLabel">Uses left</label><input id="newUses" type="number" min="1" max="30" value="30"></div>
+      </div>
+      <div class="btnrow"><button class="btn" type="submit" data-i18n="addBtn">Add my code to the pool</button></div>
+    </form>
+    <div class="field" style="margin-top:18px">
+      <label for="checkCode" data-i18n="checkLabel">Check my code's status</label>
+      <div class="toolbar"><input id="checkCode" maxlength="6" placeholder="ABC123" autocomplete="off"><button class="btn small" id="checkBtn" type="button" data-i18n="checkBtn">Check</button></div>
+      <p class="muted" id="checkResult"></p>
+    </div>
+  </section>
+
+  <section class="card" id="poolCard">
+    <h2 data-i18n="poolTitle">In the pool</h2>
+    <p class="muted"><span id="poolTotal"></span></p>
+    <div class="toolbar">
+      <input id="poolSearch" type="search" data-i18n-ph="searchPh" placeholder="Search codes…">
+      <select id="poolSort" aria-label="Sort">
+        <option value="random" data-i18n="sortRandom">Random</option>
+        <option value="uses" data-i18n="sortUses">Most uses left</option>
+        <option value="newest" data-i18n="sortNewest">Newest</option>
+      </select>
+    </div>
+    <div id="poolList" style="margin-top:8px"></div>
+    <div class="btnrow"><button class="btn secondary" id="loadMoreBtn" data-i18n="loadMore">Load more +10</button></div>
+    <p class="muted" id="poolEnd" hidden data-i18n="poolEnd">That's the whole pool.</p>
+  </section>
+
+  <section class="card" id="faqCard">
+    <h2 data-i18n="faqTitle">Frequently asked questions</h2>
+    <div id="faqList"></div>
+  </section>
+
+  <footer class="card">
+    <p class="muted" data-i18n="footer">A community pool, not an official Muse product. Codes you add are public. Rewards and the deadline follow Muse.</p>
+    <p class="muted"><a href="https://muse.ai/join" target="_blank" rel="noopener">muse.ai/join</a></p>
+  </footer>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>
