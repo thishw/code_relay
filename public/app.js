@@ -131,7 +131,7 @@ function characterSVG(pose) {
 const CHARACTER_SVG = characterSVG(0);
 function renderCarousel() {
   const slides = $('slides');
-  slides.innerHTML = t.slides.map((s, i) => `<div class="slide" role="group" aria-roledescription="slide" aria-label="${i + 1} / 3">${characterSVG(i)}<h3>${esc(s.title)}</h3><p>${esc(s.body)}</p><button class="btn car-cta" data-cta="${i}">${esc(s.cta)}</button></div>`).join('');
+  slides.innerHTML = t.slides.map((s, i) => `<div class="slide" role="group" aria-roledescription="slide" aria-label="${i + 1} / 3">${characterSVG(i)}<p class="slide-title">${esc(s.title)}</p><p>${esc(s.body)}</p><button class="btn car-cta" data-cta="${i}">${esc(s.cta)}</button></div>`).join('');
   $('dots').innerHTML = t.slides.map((_, i) => `<button data-dot="${i}" aria-label="Slide ${i + 1}"></button>`).join('');
   slides.querySelectorAll('[data-cta]').forEach((b) => b.addEventListener('click', () => {
     const i = +b.dataset.cta;

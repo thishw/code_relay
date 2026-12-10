@@ -32,7 +32,7 @@ from the browser, overridable with `?lang=en` (or `ko`, `es`, `zh`, `ja`).
 
 ## Run locally
 
-Requires Node.js 18+.
+Requires Node.js 20+ (production runs Node 26 LTS).
 
 ```bash
 npm install
@@ -42,26 +42,87 @@ npm start
 
 `PORT` env var changes the port: `PORT=8080 npm start`.
 
-## Run with Docker
+## Configuration
+
+| Variable | Default | Description |
+|---|---|---|
+| `PORT` | `3000` | Port to listen on. |
+| `DATA_DIR` | `./data` | Directory holding `db.json` (the pool). **Set this outside the code folder in production**, e.g. `DATA_DIR=/var/lib/code_relay/muse`, so redeploying the code never wipes the pool. The directory is created on first start if missing. |
+| `BASE_URL` | _(unset)_ | Public URL of the deployment, e.g. `BASE_URL=https://relay.example.com`. Only when set does the server emit `<link rel="canonical">`, `og:url` and `hreflang` tags (5 languages via `?lang=`, `x-default` is Korean). Without it those tags are omitted — relative canonical/hreflang URLs are invalid — and `sitemap.xml` falls back to the request Host. Behind a reverse proxy, always set `BASE_URL` so sitemap and canonical URLs are the public ones. |
+
+## SEO & AI search (GEO)
+
+The page is built to be found by search engines and AI crawlers:
+
+- **Server-rendered FAQ** — the Korean FAQ is in the HTML itself, so
+  crawlers that don't run JavaScript can still read it. The client
+  re-renders it in the active language on load. The FAQ text in the HTML
+  is identical to the `FAQPage` JSON-LD below.
+- **Structured data** — `WebSite` + `FAQPage` + `WebApplication`
+  JSON-LD in `<head>` (`public/index.html`).
+- **Open Graph / Twitter Card** — `og:*` and `twitter:*` meta tags in
+  `<head>`; `og:url` is added only when `BASE_URL` is set.
+- **hreflang** — `ko` / `en` / `zh` / `ja` / `es` plus `x-default`
+  (Korean), as `?lang=` URLs, emitted only when `BASE_URL` is set.
+- **`/robots.txt`** — public pages open to search and AI crawlers
+  (GPTBot, ClaudeBot, PerplexityBot, Google-Extended, CCBot); `/api/`
+  disallowed. Includes a `Sitemap:` line.
+- **`/sitemap.xml`** — the single page URL plus its five language
+  variants (`?lang=`), with `lastmod` of the request day.
+- **`/llms.txt`** — plain-text service summary for AI crawlers: how it
+  works (draw → redeem within 48 hours → 1 billion tokens → leave your
+  code), FAQ summary, links, languages.
+- **Semantic HTML** — one `<h1>`, heading order `h1` → `h2`, carousel
+  titles are styled paragraphs (not headings), inline-SVG character has
+  `role="img"` + `aria-label`, carousel has an `aria-label`.
+
+## Deploy (recommended: direct Node + systemd)
+
+No Docker needed. On a small server (1 GB RAM), run the Node 26 LTS
+binary directly under systemd — `code-relay.service` in this repo is
+ready to copy to `/etc/systemd/system/` (edit the paths, `User`, and
+`BASE_URL` first):
+
+```bash
+git clone https://github.com/thishw/code_relay.git /opt/code_relay
+cd /opt/code_relay && npm install
+sudo mkdir -p /var/lib/code_relay/muse
+sudo chown code-relay:code-relay /var/lib/code_relay/muse
+sudo cp code-relay.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now code-relay
+```
+
+Put it behind a reverse proxy (Caddy / nginx) with HTTPS and set
+`BASE_URL` to the public URL. Redeploy with `git pull` — the pool lives
+in `DATA_DIR` outside the code folder, so it survives code updates.
+
+**Back up the pool daily** — the whole pool is one file:
+
+```cron
+0 3 * * * cp /var/lib/code_relay/muse/db.json /var/lib/code_relay/muse/backup/db-$(date +\%F).json && find /var/lib/code_relay/muse/backup -name 'db-*.json' -mtime +30 -delete
+```
+
+## Run with Docker (optional)
+
+The Dockerfile uses Node 26 LTS (`node:26-alpine`).
 
 ```bash
 docker build -t code-relay .
 docker run -p 3000:3000 -v code-relay-data:/app/data code-relay
 ```
 
-The pool is stored in `data/db.json` inside the container. Mount a volume
-at `/app/data` (as above) or bind-mount a host directory, otherwise the
-pool resets when the container is removed. `data/` is gitignored — real
-invite codes are never committed.
+The pool is stored in `DATA_DIR` (`/app/data` in the image). Mount a
+volume or bind-mount a host directory, otherwise the pool resets when the
+container is removed. `data/` is gitignored — real invite codes are
+never committed.
 
-## Deploy
+## Deploy (other options)
 
-Any host that runs Node or Docker works:
-
-- **Docker / VPS:** build the image, run it with a persistent volume for
-  `/app/data`, put it behind a reverse proxy (Caddy / nginx) with HTTPS.
-- **Node host:** `npm install && npm start`, run under systemd / pm2 with
-  `PORT` set, and persist the `data/` directory across deploys.
+Any host that runs Node or Docker works: build the image or run
+`npm install && npm start` under systemd / pm2 with `PORT` and
+`DATA_DIR` set, persist the data directory across deploys, and put it
+behind a reverse proxy with HTTPS.
 
 No other services are needed — no database server, no build step.
 
@@ -80,8 +141,8 @@ No other services are needed — no database server, no build step.
 
 ## Storage
 
-`data/db.json` — a single JSON file, written atomically (temp file +
-rename). Shape:
+`$DATA_DIR/db.json` (default `./data/db.json`) — a single JSON file,
+written atomically (temp file + rename). Shape:
 
 ```json
 {
@@ -93,8 +154,8 @@ rename). Shape:
 ```
 
 The shipped repository contains **no codes** — the pool starts empty.
-Back up `data/db.json` if the pool matters to you; deleting it resets the
-pool (stats included).
+Back up `$DATA_DIR/db.json` daily if the pool matters to you (see
+Deploy); deleting it resets the pool (stats included).
 
 ## Design
 

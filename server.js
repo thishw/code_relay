@@ -1,17 +1,151 @@
 // Muse Code Relay — standalone server.
 // Node + Express, JSON-file store with atomic writes (tmp file + rename).
-// No database server required. The store lives in ./data/db.json and is
-// created empty on first start. It is gitignored: never commit real codes.
+// No database server required. The store lives in DATA_DIR (default
+// ./data/db.json) and is created empty on first start. It is gitignored:
+// never commit real codes. Point DATA_DIR outside the code folder in
+// production (e.g. /var/lib/code_relay/muse) so redeploys never wipe the
+// pool: DATA_DIR=/var/lib/code_relay/muse node server.js
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'db.json');
 
 app.use(express.json({ limit: '64kb' }));
+
+// ---- SEO / crawler support ---------------------------------------------
+// BASE_URL is the public URL of the deployment, e.g. https://relay.example.com.
+// Canonical, hreflang and og:url tags are emitted only when it is set, so the
+// app works on any host without edits and never hardcodes a domain.
+// Behind a reverse proxy, set BASE_URL so sitemap/canonical URLs are the
+// public ones (the request Host would otherwise be the internal address).
+const BASE_URL = (process.env.BASE_URL || '').trim().replace(/\/+$/, '');
+const VALID_BASE_URL = /^https?:\/\/\S+$/.test(BASE_URL) ? BASE_URL : '';
+const SEO_LANGS = ['ko', 'en', 'zh', 'ja', 'es'];
+
+const escAttr = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const escXml = (s) =>
+  String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+
+// Absolute base for sitemap.xml / robots.txt Sitemap line: BASE_URL first,
+// otherwise the host of the incoming request.
+function siteBase(req) {
+  if (VALID_BASE_URL) return VALID_BASE_URL;
+  return `${req.protocol}://${req.get('host')}`;
+}
+
+// Canonical + og:url + hreflang tags injected into index.html's
+// <!--SEO-INJECT--> placeholder. Empty string when BASE_URL is unset
+// (relative hreflang/canonical URLs are invalid, so they are omitted).
+function seoTags(req) {
+  if (!VALID_BASE_URL) return '';
+  const lang = SEO_LANGS.includes(req.query.lang) ? req.query.lang : null;
+  const canonical = VALID_BASE_URL + (lang ? `/?lang=${lang}` : '/');
+  const tags = [
+    `<link rel="canonical" href="${escAttr(canonical)}">`,
+    `<meta property="og:url" content="${escAttr(canonical)}">`,
+  ];
+  for (const l of SEO_LANGS) {
+    tags.push(`<link rel="alternate" hreflang="${l}" href="${escAttr(`${VALID_BASE_URL}/?lang=${l}`)}">`);
+  }
+  tags.push(`<link rel="alternate" hreflang="x-default" href="${escAttr(`${VALID_BASE_URL}/?lang=ko`)}">`);
+  return tags.join('\n');
+}
+
+// GET / — serve index.html with SEO tags injected (if BASE_URL is set).
+// Registered before express.static so / gets the injected page.
+app.get('/', (req, res) => {
+  const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+  res.type('html').send(html.replace('<!--SEO-INJECT-->', seoTags(req)));
+});
+
+// GET /robots.txt — public pages open to search and AI crawlers; /api/ closed.
+app.get('/robots.txt', (req, res) => {
+  const lines = [
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /api/',
+    '',
+    'User-agent: GPTBot',
+    'User-agent: ClaudeBot',
+    'User-agent: PerplexityBot',
+    'User-agent: Google-Extended',
+    'User-agent: CCBot',
+    'Allow: /',
+    'Disallow: /api/',
+    '',
+    `Sitemap: ${siteBase(req)}/sitemap.xml`,
+    '',
+  ];
+  res.type('text/plain').send(lines.join('\n'));
+});
+
+// GET /sitemap.xml — one URL plus its five language variants.
+app.get('/sitemap.xml', (req, res) => {
+  const base = siteBase(req);
+  const today = new Date().toISOString().slice(0, 10);
+  const alternates = SEO_LANGS.map(
+    (l) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${escXml(`${base}/?lang=${l}`)}" />`
+  ).join('\n');
+  const xml =
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' +
+    '  <url>\n' +
+    `    <loc>${escXml(`${base}/`)}</loc>\n` +
+    `    <lastmod>${today}</lastmod>\n` +
+    `${alternates}\n` +
+    `    <xhtml:link rel="alternate" hreflang="x-default" href="${escXml(`${base}/?lang=ko`)}" />\n` +
+    '  </url>\n' +
+    '</urlset>\n';
+  res.type('application/xml').send(xml);
+});
+
+// GET /llms.txt — plain-text summary for AI crawlers (llms.txt convention).
+app.get('/llms.txt', (req, res) => {
+  const base = siteBase(req);
+  const txt = `# Muse Code Relay
+
+> Community pool for Muse invite codes. Not an official Muse product.
+> Draw a random code, redeem it within 48 hours of joining at muse.ai/join,
+> and both you and the code owner get 1 billion Muse tokens.
+
+## How it works
+
+- Draw a random code: the server picks one random open 6-character alphanumeric code from the shared pool (never the one you already hold).
+- Redeem it: join at https://muse.ai/join, then in Muse go to Settings -> Redeem invite code, within 48 hours of joining.
+- Reward: 1 billion Muse tokens for you and for the code owner.
+- Confirm: after redeeming, press "I redeemed this code" - the code's remaining uses drop by 1. At 0 uses it leaves the pool.
+- Report exhausted codes: the 1st report deprioritises the code (warning badge, drawn last); the 2nd report removes it from the pool. Then draw a new code immediately.
+- Leave your code: add your own 6-character code with its remaining uses (default 30, max 30). Codes in the pool are public. Re-adding an existing code refreshes it.
+- Pool list: seed-stable random order, 10 at a time ("Load more +10"), with search and sort (random / most uses left / newest).
+- Stats: open codes, remaining uses, codes shared, confirmed joins - all live.
+
+## FAQ
+
+- What is the reward? If you redeem a code within 48 hours of joining, you and the code owner both get 1 billion Muse tokens.
+- Where do I enter the code? Join at muse.ai/join, then enter it in Muse Settings -> Redeem invite code.
+- How long is a code? A 6-character alphanumeric code. It is not case-sensitive.
+- What if a code does not work? Report it as exhausted and draw a new one. One report deprioritises it; two remove it from the pool.
+- What happens when I leave my code? It becomes public in the pool. Each confirmed redemption decreases its remaining uses by 1. At 0 it leaves the pool.
+
+## Links
+
+- Service: ${base}/
+- Join Muse: https://muse.ai/join
+
+## Languages
+
+Korean, English, Spanish, Chinese, Japanese - auto-detected from the browser, overridable with ?lang= (ko, en, es, zh, ja).
+`;
+  res.type('text/plain').send(txt);
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ---- store -------------------------------------------------------------

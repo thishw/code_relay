@@ -4,7 +4,91 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Muse Code Relay — Muse invite code pool</title>
-<meta name="description" content="Community pool for Muse invite codes. Draw a random code, redeem it within 48 hours, and leave yours for the next person.">
+<meta name="description" content="Draw a random Muse invite code from the community pool. Redeem it within 48 hours at muse.ai/join — you and the code owner both get 1 billion Muse tokens.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Muse Code Relay">
+<meta property="og:title" content="Muse Code Relay — Muse invite code pool">
+<meta property="og:description" content="Draw a random Muse invite code from the community pool. Redeem it within 48 hours at muse.ai/join — you and the code owner both get 1 billion Muse tokens.">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Muse Code Relay — Muse invite code pool">
+<meta name="twitter:description" content="Draw a random Muse invite code from the community pool. Redeem it within 48 hours at muse.ai/join — you and the code owner both get 1 billion Muse tokens.">
+<!--SEO-INJECT-->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "name": "Muse Code Relay",
+      "description": "Community pool for Muse invite codes. Draw a random code, redeem it within 48 hours of joining, and leave yours for the next person.",
+      "inLanguage": "ko"
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "보상은 무엇인가요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "가입 후 48시간 안에 코드를 사용하면 당신과 코드 주인 모두 10억 Muse 토큰을 받습니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "코드는 어디에 입력하나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "muse.ai/join에서 가입한 뒤 Muse 설정 → 초대 코드 사용에서 입력합니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "코드는 몇 자리인가요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "6자 영문·숫자 코드입니다. 대소문자를 구분하지 않습니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "코드가 안 되면 어떻게 하나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "소진 신고를 눌러 알려 주고 새 코드를 받으세요. 신고 1회는 후순위, 2회는 풀에서 제외됩니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "내 코드를 남기면 어떻게 되나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "풀에 공개되며, 누군가 사용을 확인하면 남은 횟수가 1씩 줄어듭니다. 0이 되면 풀에서 빠집니다."
+          }
+        }
+      ]
+    },
+    {
+      "@type": "WebApplication",
+      "name": "Muse Code Relay",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Web",
+      "isAccessibleForFree": true,
+      "inLanguage": ["ko", "en", "zh", "ja", "es"],
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    }
+  ]
+}
+</script>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -14,7 +98,7 @@
     <div class="langs" id="langs" role="group" aria-label="Language"></div>
   </header>
 
-  <section class="carousel" id="carousel" aria-roledescription="carousel">
+  <section class="carousel" id="carousel" aria-roledescription="carousel" aria-label="Muse 코드 릴레이 이용 방법">
     <div class="slides" id="slides"></div>
     <div class="car-nav">
       <button class="car-arrow" id="carPrev" aria-label="Previous">‹</button>
@@ -89,7 +173,10 @@
 
   <section class="card" id="faqCard">
     <h2 data-i18n="faqTitle">Frequently asked questions</h2>
-    <div id="faqList"></div>
+    <!-- Server-rendered (Korean) so crawlers without JS can read the FAQ.
+         app.js re-renders this in the active language on load; the Korean
+         text here is byte-identical to the JSON-LD FAQPage above. -->
+    <div id="faqList"><details><summary>보상은 무엇인가요?</summary><p>가입 후 48시간 안에 코드를 사용하면 당신과 코드 주인 모두 10억 Muse 토큰을 받습니다.</p></details><details><summary>코드는 어디에 입력하나요?</summary><p>muse.ai/join에서 가입한 뒤 Muse 설정 → 초대 코드 사용에서 입력합니다.</p></details><details><summary>코드는 몇 자리인가요?</summary><p>6자 영문·숫자 코드입니다. 대소문자를 구분하지 않습니다.</p></details><details><summary>코드가 안 되면 어떻게 하나요?</summary><p>소진 신고를 눌러 알려 주고 새 코드를 받으세요. 신고 1회는 후순위, 2회는 풀에서 제외됩니다.</p></details><details><summary>내 코드를 남기면 어떻게 되나요?</summary><p>풀에 공개되며, 누군가 사용을 확인하면 남은 횟수가 1씩 줄어듭니다. 0이 되면 풀에서 빠집니다.</p></details></div>
   </section>
 
   <footer class="card">

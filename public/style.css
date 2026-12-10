@@ -79,7 +79,7 @@ p { margin: 6px 0; color: var(--text2); }
 .slides { display: flex; transition: transform .45s ease; }
 .slide { flex: 0 0 100%; padding: 24px 22px 56px; text-align: center; min-height: 340px; }
 .slide svg { width: 150px; height: 150px; }
-.slide h3 { font-size: 20px; margin-top: 10px; }
+.slide .slide-title { font-size: 20px; font-weight: 700; color: var(--text); margin: 10px 0 6px; }
 .car-nav { position: absolute; bottom: 14px; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 14px; }
 .car-nav .dots { display: flex; gap: 6px; }
 .car-nav .dots button { width: 10px; height: 10px; border-radius: 50%; border: 0; background: #d1d6db; padding: 0; cursor: pointer; min-height: 0; }

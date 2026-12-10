@@ -1,0 +1,42 @@
+# Muse Code Relay — systemd unit for direct Node execution (no Docker).
+#
+# Install:
+#   1. Clone the repo somewhere, e.g. /opt/code_relay, and run `npm install`.
+#   2. Create the data directory and give it to the service user:
+#        sudo mkdir -p /var/lib/code_relay/muse
+#        sudo chown code-relay:code-relay /var/lib/code_relay/muse
+#   3. Copy this file to /etc/systemd/system/code-relay.service and edit
+#      the paths, User, and BASE_URL to match the server.
+#   4. sudo systemctl daemon-reload
+#      sudo systemctl enable --now code-relay
+#      sudo systemctl status code-relay
+#
+# The pool lives in DATA_DIR (/var/lib/code_relay/muse/db.json), outside
+# the code folder, so redeploying the code (git pull) never wipes it.
+# Back it up daily, e.g. a cron job:
+#   0 3 * * * cp /var/lib/code_relay/muse/db.json /var/lib/code_relay/muse/backup/db-$(date +\%F).json && find /var/lib/code_relay/muse/backup -name 'db-*.json' -mtime +30 -delete
+
+[Unit]
+Description=Muse Code Relay
+After=network.target
+
+[Service]
+Type=simple
+User=code-relay
+Group=code-relay
+WorkingDirectory=/opt/code_relay
+Environment=PORT=3000
+Environment=DATA_DIR=/var/lib/code_relay/muse
+Environment=BASE_URL=https://relay.example.com
+Environment=NODE_ENV=production
+ExecStart=/usr/local/bin/node server.js
+Restart=always
+RestartSec=5
+# Hardening (keep the data directory writable by the service user)
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/code_relay/muse
+
+[Install]
+WantedBy=multi-user.target
