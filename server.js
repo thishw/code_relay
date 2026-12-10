@@ -5,6 +5,7 @@
 // never commit real codes. Point DATA_DIR outside the code folder in
 // production (e.g. /var/lib/code_relay/muse) so redeploys never wipe the
 // pool: DATA_DIR=/var/lib/code_relay/muse node server.js
+const crypto = require('crypto');
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
@@ -58,11 +59,49 @@ function seoTags(req) {
   return tags.join('\n');
 }
 
-// GET / — serve index.html with SEO tags injected (if BASE_URL is set).
-// Registered before express.static so / gets the injected page.
+// ---- analytics (Google Tag Manager) ------------------------------------
+// GTM_ID is a GTM container id, e.g. GTM-XXXXXXX. Only when it is set does
+// the page load GTM; without it the page has no tracking scripts. The client
+// pushes UI events to window.dataLayer (see track() in public/app.js).
+const GTM_ID = /^GTM-[A-Z0-9]+$/.test((process.env.GTM_ID || '').trim()) ? process.env.GTM_ID.trim() : '';
+
+const GTM_HEAD = GTM_ID
+  ? `<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','${GTM_ID}');</script>
+<!-- End Google Tag Manager -->`
+  : '';
+const GTM_BODY = GTM_ID
+  ? `<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=${GTM_ID}"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->`
+  : '';
+
+// Asset version: a hash of app.js + style.css, appended as ?v= to their URLs
+// so browsers and CDNs fetch the new files right after a deploy instead of
+// serving a cached copy of the previous release.
+const ASSET_VERSION = crypto
+  .createHash('sha256')
+  .update(fs.readFileSync(path.join(__dirname, 'public', 'app.js')))
+  .update(fs.readFileSync(path.join(__dirname, 'public', 'style.css')))
+  .digest('hex')
+  .slice(0, 10);
+
+// GET / — serve index.html with GTM, SEO tags (if BASE_URL is set) and
+// versioned asset URLs injected. Registered before express.static so / gets
+// the injected page.
 app.get('/', (req, res) => {
-  const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-  res.type('html').send(html.replace('<!--SEO-INJECT-->', seoTags(req)));
+  let html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+  if (GTM_ID) html = html.replace('<head>', `<head>\n${GTM_HEAD}`).replace('<body>', `<body>\n${GTM_BODY}`);
+  html = html
+    .replace('<!--SEO-INJECT-->', seoTags(req))
+    .replace('href="/style.css"', `href="/style.css?v=${ASSET_VERSION}"`)
+    .replace('src="/app.js"', `src="/app.js?v=${ASSET_VERSION}"`);
+  res.type('html').send(html);
 });
 
 // GET /robots.txt — public pages open to search and AI crawlers; /api/ closed.

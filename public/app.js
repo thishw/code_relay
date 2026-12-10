@@ -95,6 +95,11 @@ function detectLang() {
   const nav = (navigator.language || 'en').slice(0, 2).toLowerCase();
   return I18N[nav] ? nav : 'en';
 }
+// Analytics: push a UI event to the GTM dataLayer. Harmless without GTM.
+// Never put invite codes or other user input in the params.
+function track(event, params) {
+  (window.dataLayer = window.dataLayer || []).push(Object.assign({ event }, params || {}));
+}
 function setLang(l) {
   lang = l; t = I18N[l];
   localStorage.setItem('relay-lang', l);
@@ -136,7 +141,7 @@ function renderCarousel() {
   slides.querySelectorAll('[data-cta]').forEach((b) => b.addEventListener('click', () => {
     const i = +b.dataset.cta;
     if (i === 0) { $('drawCard').scrollIntoView({ behavior: 'smooth' }); drawCode(); }
-    if (i === 1) window.open('https://muse.ai/join', '_blank', 'noopener');
+    if (i === 1) { track('join_click', { location: 'carousel' }); window.open('https://muse.ai/join', '_blank', 'noopener'); }
     if (i === 2) $('addCard').scrollIntoView({ behavior: 'smooth' });
   }));
   slides.querySelectorAll('[data-dot]').forEach((b) => b.addEventListener('click', () => goSlide(+b.dataset.dot)));
@@ -186,6 +191,7 @@ function bindReportButtons() {
     if (!confirm(t.confirmReport)) return;
     try {
       const d = await api('/api/report-exhausted', { method: 'POST', body: JSON.stringify({ id: b.dataset.report }) });
+      track('code_report', { location: 'pool', exhausted: !!d.exhausted });
       toast(d.exhausted ? t.reported2 : t.reported1);
       loadStats(); loadPool(true);
     } catch (e) { toast(e.message); }
@@ -203,7 +209,8 @@ function updateDrawnBox() {
 async function drawCode(excludeId) {
   try {
     const d = await api('/api/draw', { method: 'POST', body: JSON.stringify({ excludeId: excludeId || (current && current.id) || null }) });
-    if (!d.code) { toast(t.noCode); return; }
+    if (!d.code) { track('code_draw', { result: 'empty' }); toast(t.noCode); return; }
+    track('code_draw', { result: 'ok' });
     current = d.code; updateDrawnBox();
     $('drawnBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (e) { toast(e.message); }
@@ -215,14 +222,16 @@ $('drawBtn').addEventListener('click', () => drawCode());
 $('newCodeBtn').addEventListener('click', () => drawCode(current && current.id));
 $('copyBtn').addEventListener('click', async () => {
   if (!current) return;
+  track('code_copy');
   try { await navigator.clipboard.writeText(current.code); toast(t.copied); }
   catch (e) { const ta = document.createElement('textarea'); ta.value = current.code; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast(t.copied); }
 });
-$('joinBtn').addEventListener('click', () => window.open('https://muse.ai/join', '_blank', 'noopener'));
+$('joinBtn').addEventListener('click', () => { track('join_click', { location: 'drawn_box' }); window.open('https://muse.ai/join', '_blank', 'noopener'); });
 $('confirmBtn').addEventListener('click', async () => {
   if (!current || !confirm(t.confirmUse)) return;
   try {
     const d = await api('/api/confirm-used', { method: 'POST', body: JSON.stringify({ id: current.id }) });
+    track('code_confirm', { exhausted: !!d.exhausted });
     toast(d.exhausted ? t.exhaustedNow : t.confirmed);
     if (d.exhausted) { current = null; updateDrawnBox(); } else { current = d.code; updateDrawnBox(); }
     refreshStatsAndPool();
@@ -232,6 +241,7 @@ $('reportBtn').addEventListener('click', async () => {
   if (!current || !confirm(t.confirmReport)) return;
   try {
     const d = await api('/api/report-exhausted', { method: 'POST', body: JSON.stringify({ id: current.id }) });
+    track('code_report', { location: 'drawn_box', exhausted: !!d.exhausted });
     toast(d.exhausted ? t.reported2 : t.reported1);
     if (d.exhausted) { current = null; updateDrawnBox(); } else { current = d.code; updateDrawnBox(); }
     refreshStatsAndPool();
@@ -242,7 +252,8 @@ $('addForm').addEventListener('submit', async (e) => {
   const code = $('newCode').value.trim().toUpperCase();
   if (!/^[A-Z0-9]{6}$/.test(code)) { toast(t.invalidCode); return; }
   try {
-    await api('/api/codes', { method: 'POST', body: JSON.stringify({ code, usesLeft: +$('newUses').value || 30 }) });
+    const d = await api('/api/codes', { method: 'POST', body: JSON.stringify({ code, usesLeft: +$('newUses').value || 30 }) });
+    track('code_add', { restored: !!d.restored });
     toast(t.added); $('newCode').value = '';
     refreshStatsAndPool();
   } catch (err) { toast(err.message); }
@@ -272,6 +283,6 @@ $('carousel').addEventListener('touchend', (e) => {
 
 // ---- init ----
 $('langs').innerHTML = LANGS.map(([l, label]) => `<button data-lang="${l}">${label}</button>`).join('');
-document.querySelectorAll('#langs button').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
+document.querySelectorAll('#langs button').forEach((b) => b.addEventListener('click', () => { setLang(b.dataset.lang); track('language_change', { language: b.dataset.lang }); }));
 setLang(detectLang());
 loadStats();
