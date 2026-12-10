@@ -26,6 +26,7 @@ jobs:
         env:
           PORT: 3999
           BASE_URL: https://example.test
+          GTM_ID: GTM-TEST123
         run: |
           export DATA_DIR="$RUNNER_TEMP/data"
           node server.js > "$RUNNER_TEMP/server.log" 2>&1 &
@@ -34,6 +35,10 @@ jobs:
           curl -fsS "localhost:$PORT/api/health" | grep -q '"ok":true'
           curl -fsS "localhost:$PORT/" | grep -q '<title>'
           curl -fsS "localhost:$PORT/" | grep -q 'rel="canonical" href="https://example.test/"'
+          curl -fsS "localhost:$PORT/" | grep -q "'dataLayer','GTM-TEST123'"
+          curl -fsS "localhost:$PORT/" | grep -q 'ns.html?id=GTM-TEST123'
+          curl -fsS "localhost:$PORT/" | grep -qE 'src="/app.js[?]v=[0-9a-f]{10}"'
+          curl -fsS "localhost:$PORT/" | grep -qE 'href="/style.css[?]v=[0-9a-f]{10}"'
           curl -fsS "localhost:$PORT/robots.txt" | grep -q 'Sitemap: https://example.test/sitemap.xml'
           curl -fsS "localhost:$PORT/sitemap.xml" | grep -q '<urlset'
           curl -fsS "localhost:$PORT/llms.txt" | grep -q '^# '

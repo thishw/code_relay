@@ -48,7 +48,27 @@ npm start
 |---|---|---|
 | `PORT` | `3000` | Port to listen on. |
 | `DATA_DIR` | `./data` | Directory holding `db.json` (the pool). **Set this outside the code folder in production**, e.g. `DATA_DIR=/var/lib/code_relay/muse`, so redeploying the code never wipes the pool. The directory is created on first start if missing. |
+| `GTM_ID` | _(unset)_ | Google Tag Manager container id, e.g. `GTM_ID=GTM-XXXXXXX`. Only when set does the page load GTM (head snippet + `noscript` iframe). Unset means no tracking scripts at all. |
 | `BASE_URL` | _(unset)_ | Public URL of the deployment, e.g. `BASE_URL=https://relay.example.com`. Only when set does the server emit `<link rel="canonical">`, `og:url` and `hreflang` tags (5 languages via `?lang=`, `x-default` is Korean). Without it those tags are omitted — relative canonical/hreflang URLs are invalid — and `sitemap.xml` falls back to the request Host. Behind a reverse proxy, always set `BASE_URL` so sitemap and canonical URLs are the public ones. |
+
+## Analytics (GTM)
+
+With `GTM_ID` set, the page loads Google Tag Manager and the client pushes
+these events to `window.dataLayer` (invite codes are never included):
+
+| Event | Params | When |
+|---|---|---|
+| `code_draw` | `result`: `ok` / `empty` | A random code was drawn, or the pool was empty |
+| `code_copy` | | The drawn code was copied |
+| `join_click` | `location`: `drawn_box` / `carousel` | The Muse join link was opened |
+| `code_confirm` | `exhausted` | "I redeemed this code" succeeded |
+| `code_report` | `location`: `drawn_box` / `pool`, `exhausted` | An exhausted-code report succeeded |
+| `code_add` | `restored` | A code was added (or an existing one refreshed) |
+| `language_change` | `language` | The visitor picked a language |
+
+`app.js` and `style.css` are linked as `?v=<hash of both files>`, so a
+deploy is picked up immediately even where browsers or a CDN cache static
+files for hours.
 
 ## SEO & AI search (GEO)
 
